@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>@@TITLE@@ · ugen</title><style>@@CSS@@</style><style>
+*{box-sizing:border-box}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1b3439;background:#f1f3ee}
+header{height:58px;background:#fff;display:flex;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid #d7ddd7}
+header strong{font-size:21px;letter-spacing:-.04em}h1{border-left:1px solid #d1d7d4;padding-left:18px;font-size:15px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select{margin-left:auto;max-width:36vw;background:#fff;border:1px solid #c2cfca;color:inherit;padding:7px;border-radius:6px}button{background:white;border:1px solid #c2cfca;border-radius:6px;padding:8px 12px;color:inherit;cursor:pointer;white-space:nowrap}
+#map{height:calc(100vh - 58px);height:calc(100dvh - 58px);background:#f1f3ee}
+#status{position:absolute;bottom:22px;left:12px;z-index:500;background:#fff;padding:7px 10px;border:1px solid #c9d4cf;border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+.leaflet-container,.leaflet-tooltip{font-family:inherit}.leaflet-control-zoom a{color:#263f48}.leaflet-tooltip{border:0;padding:6px 10px}.leaflet-popup-content{overflow-wrap:anywhere}
+@media(max-width:480px){header{padding:0 12px;gap:9px}h1{padding-left:9px}button{padding:7px 8px}}
+</style></head><body>
+<header><strong>ugen</strong><h1>@@TITLE@@</h1><select id="base" aria-label="Подложка карты"><option value="plain">Без подложки</option><option value="osm">OpenStreetMap</option><option value="satellite">Спутник · Esri</option></select><button id="fit" type="button">Весь слой</button></header>
+<main id="map" aria-label="Интерактивная карта"></main><output id="status" aria-live="polite"></output>
+<output id="tiles-status" aria-live="polite" style="position:absolute;bottom:48px;left:12px;z-index:500;background:white"></output>
+<template id="leaflet-license">@@LICENSE@@</template>
+<script id="data" type="application/json">@@DATA@@</script><script>@@LEAFLET@@</script>
+<script>
+'use strict';
+const {meta,arcs,features}=JSON.parse(document.getElementById('data').textContent);
+const map=L.map('map',{preferCanvas:true, zoomControl:false, minZoom:0,maxZoom:Math.max(20,meta.zooms.at(-1)+3)});
+L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
+L.control.scale({position:'bottomleft',imperial:false}).addTo(map);
+if(meta.osm||features.some(f=>f[1]?.osm_id)) map.attributionControl.addAttribution('© OpenStreetMap contributors');
+const baseSelect=document.getElementById('base'), tileStatus=document.getElementById('tiles-status');
+const osmCredit='<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>';
+const sources={
+  osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:26,attribution:osmCredit}),
+  satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+    maxNativeZoom:19,maxZoom:26,attribution:'Imagery © <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri</a>, Maxar, Earthstar Geographics, GIS User Community'})
+};
+let baseLayer=null;
+baseSelect.onchange=()=>{
+  if(baseLayer)map.removeLayer(baseLayer);
+  tileStatus.textContent='';
+  baseLayer=sources[baseSelect.value]||null;
+  if(baseLayer)baseLayer.addTo(map);
+};
+for(const layer of Object.values(sources)){
+  layer.on('tileerror',()=>{if(layer===baseLayer)tileStatus.textContent='Часть подложки не загрузилась';});
+  layer.on('loading',()=>{if(layer===baseLayer)tileStatus.textContent='';});
+}
+if(location.protocol==='file:'){
+  baseSelect.options[1].disabled=true;
+  baseSelect.title='Для OpenStreetMap откройте карту через ugen inspect --web';
+}
+const bounds=meta.bbox && L.latLngBounds([meta.bbox[1],meta.bbox[0]],[meta.bbox[3],meta.bbox[2]]);
+function fit(){if(bounds)map.fitBounds(bounds,{padding:[20,20],maxZoom:meta.zooms.at(-1)+1});else map.setView([0,0],1)}
+document.getElementById('fit').onclick=fit;
+if(meta.version===2 && arcs===null){
+@@SPATIAL@@
+}else{
+const entries=new Map();
+for(const [id,vertices] of Object.entries(arcs||{})){
+  entries.set(+id,vertices.map(([x,y,z])=>({z,p:L.latLng(Math.atan(Math.sinh(Math.PI*(1-2*y/meta.grid)))*180/Math.PI,x/meta.grid*360-180)})));
+}
+function arcPath(refs){
+  const path=[];
+  for (const id of refs){
+    const part=active.get(Math.abs(id))||[];
+    for(let i=path.length?1:0;i<part.length;i++)path.push(part[id<0?part.length-1-i:i]);
+  }
+  return path;
+}
+const active=new Map();
+function geometry(kind,layout){
+  switch(kind){
+    case 'Point': return arcPath(layout)[0];
+    case 'MultiPoint': return layout.map(refs=>arcPath(refs)[0]);
+    case 'LineString': return arcPath(layout);
+    case 'MultiLineString': case 'Polygon': return layout.map(arcPath);
+    case 'MultiPolygon': return layout.map(poly=>poly.map(arcPath));
+  }
+}
+function rank(kind,props){
+  if(kind.endsWith('Polygon'))return 0;
+  if(kind.endsWith('Point'))return 4;
+  if(['motorway','trunk','primary'].includes(props?.highway))return 3;
+  if(['secondary','tertiary'].includes(props?.highway))return 2;
+  return 1;
+}
+const shapes=features.map(([id,props,kind,layout,first])=>({
+  id,props,kind,layout,first,rank:rank(kind,props),refs:layout.flat(Infinity).map(Math.abs),layer:null
+})).sort((a,b)=>a.rank-b.rank);
+function label(s){
+  const node=document.createElement('span'); node.textContent=s.props?.['name:ru']||s.props?.name||String(s.id);return node;
+}
+const contourValues=[...new Set(shapes.map(s=>s.props?.ContourMin).filter(Number.isFinite))].sort((a,b)=>a-b);
+function make(s,coords){
+  let layer;
+  if(s.kind.endsWith('Point')){
+    const points=s.kind==='Point'?[coords]:coords;
+    layer=L.featureGroup(points.map(p=>L.circleMarker(p,{radius:4,color:'#385a60',fillOpacity:.9})));
+  }else if(s.kind.endsWith('Polygon')){
+    const ix=contourValues.indexOf(s.props?.ContourMin);
+    const fill=ix<0?'#85b6a0':('hsl('+(174-140*ix/Math.max(1,contourValues.length-1))+' 54% 48%)');
+    layer=L.polygon(coords,{color:ix<0?'#567f77':fill,weight:1,fillColor:fill,fillOpacity:.44,smoothFactor:0});
+  }else{
+    layer=L.polyline(coords,{color:['','#66858b','#60797a','#bc783a'][s.rank],
+      weight:[0,1.25,1.9,2.5][s.rank],opacity:.92,smoothFactor:0});
+  }
+  return layer.bindTooltip(()=>label(s),{sticky:true}).bindPopup(()=>label(s));
+}
+let previous=null;
+function display(z){
+  // The archive uses a 512px world at z0; Leaflet uses 256px.
+  if(previous===z)return;
+  const changed=new Set();let count=0,shown=0;
+  for(const [id,vertices] of entries){
+    if(!active.has(id)||previous===null||vertices.some(v=>v.z>Math.min(z,previous)&&v.z<=Math.max(z,previous))){
+      active.set(id,vertices.filter(v=>v.z<=z).map(v=>v.p));changed.add(id);
+    }
+    count+=active.get(id).length;
+  }
+  for(const s of shapes){
+    if(s.first>z){if(s.layer)map.removeLayer(s.layer);continue}
+    shown++;
+    if(!s.layer)s.layer=make(s,geometry(s.kind,s.layout));
+    else if(!s.kind.endsWith('Point')&&s.refs.some(ref=>changed.has(ref)))s.layer.setLatLngs(geometry(s.kind,s.layout));
+    if(!map.hasLayer(s.layer))s.layer.addTo(map);
+  }
+  previous=z;
+  document.getElementById('status').textContent=shown?
+    'LOD '+z+' · Объекты: '+shown.toLocaleString('ru')+' · Вершины: '+count.toLocaleString('ru'):'Пустой слой';
+}
+// Web mode receives only new vertex ordinals for each previously unseen LOD.
+function ingest(buffer, z){
+  const bytes=new Uint8Array(buffer), view=new DataView(buffer);
+  let offset=0;
+  while(offset<bytes.length){
+    const size=view.getUint32(offset,true);offset+=4;
+    const end=offset+size;
+    if(end>bytes.length)throw Error('Неполный блок');
+    function integer(){
+      let n=0,factor=1;
+      for(let i=0;i<9 && offset<end;i++){
+        const b=bytes[offset++];n+=(b%128)*factor;
+        if(b<128)return n;
+        factor*=128;
+      }
+      throw Error('Некорректная координата');
+    }
+    function signed(){const n=integer();return n%2?-(n+1)/2:n/2;}
+    let id=0;
+    while(offset<end){
+      id+=integer();const count=integer();
+      if(!entries.has(id))entries.set(id,[]);
+      const vertices=entries.get(id);let ordinal=0,x=0,y=0;
+      for(let i=0;i<count;i++){
+        ordinal+=integer();x+=signed();y+=signed();
+        vertices[ordinal]={z,p:L.latLng(Math.atan(Math.sinh(Math.PI*(1-2*y/meta.grid)))*180/Math.PI,x/meta.grid*360-180)};
+      }
+    }
+  }
+}
+const requested=()=>meta.zooms.filter(v=>v<=map.getZoom()-1).at(-1)??meta.zooms[0];
+let downloaded=-1,loading=false;
+async function refresh(){
+  if(arcs!==null){display(requested());return;}
+  if(loading)return;
+  loading=true;
+  try{
+    if(downloaded<0)document.getElementById('status').textContent='Загрузка геометрии…';
+    while(downloaded+1<meta.zooms.length && meta.zooms[downloaded+1]<=requested()){
+      const z=meta.zooms[downloaded+1];
+      const response=await fetch('/levels/'+z);
+      if(!response.ok)throw Error('HTTP '+response.status);
+      ingest(await response.arrayBuffer(),z);downloaded++;
+      display(Math.min(z,requested()));
+    }
+    display(requested());
+  }catch(error){document.getElementById('status').textContent='Ошибка загрузки: '+error.message;}
+  finally{loading=false;}
+}
+map.on('zoomend',refresh);
+// Frame the populated part of a regional archive; the extent button includes outliers.
+const midpoints=Array.from(entries.values(),v=>v[Math.floor(v.length/2)].p);
+if(midpoints.length>=50){
+  const lat=midpoints.map(p=>p.lat).sort((a,b)=>a-b);
+  const lng=midpoints.map(p=>p.lng).sort((a,b)=>a-b);
+  const lo=Math.floor(midpoints.length*.08),hi=Math.floor(midpoints.length*.92);
+  map.fitBounds([[lat[lo],lng[lo]],[lat[hi],lng[hi]]],{padding:[28,28],maxZoom:meta.zooms.at(-1)+1});
+}else fit();
+refresh();
+}
+</script></body></html>

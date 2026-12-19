@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ugen"
+version = "0.2.1"
+description = "Progressive geometry archives for regional vector maps"
+readme = "README.md"
+keywords = ["geojson", "gis", "lod", "sqlite", "vector-maps"]
+requires-python = ">=3.9"
+dependencies = ["shapely>=2,<3", "zstandard>=0.20,<1"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+bench = ["mapbox-vector-tile>=2,<3"]
+
+[project.scripts]
+ugen = "ugen.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ugen = ["view_assets/*"]

@@ -1,0 +1,4 @@
+* text=auto
+*.ulod binary
+src/ugen/view_assets/leaflet.css -text -whitespace
+src/ugen/view_assets/LICENSE -text -whitespace
