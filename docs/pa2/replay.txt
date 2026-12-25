@@ -1,0 +1,7 @@
+z8  new geometry: 69 B  shared border: OK  cold match: OK
+z12  new geometry: 0 B  shared border: OK  cold match: OK
+z16  new geometry: 21 B  shared border: OK  cold match: OK
+z8  new geometry: 0 B  shared border: OK  cold match: OK
+z16  new geometry: 0 B  shared border: OK  cold match: OK
+.
+1 passed in 0.08s
