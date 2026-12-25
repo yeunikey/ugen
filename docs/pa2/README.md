@@ -13,3 +13,5 @@ Individual PA2 design review, December 2026. [Task board](https://github.com/use
 |G|[Capacity and sprint plan](G.md)|
 |H|[Traceability and test IDs](H.md)|
 |I|[Standards and AI disclosure](I.md)|
+
+[Development history and checkpoint evidence](history.md)
