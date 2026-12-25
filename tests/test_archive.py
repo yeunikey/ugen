@@ -47,6 +47,10 @@ def test_progressive_roundtrip(tmp_path):
         ]
     with Reader(dest) as fresh:
         assert fresh.geojson(16) == last
+        # A direct jump must preserve detail even after a coarse export.
+        assert len(fresh.geojson(8)["features"][0]["geometry"]["coordinates"]) == 2
+        assert fresh.geojson(16) == last
+        assert list(fresh.patches(12)) == []
 
 
 @pytest.mark.parametrize(

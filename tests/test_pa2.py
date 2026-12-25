@@ -1,5 +1,7 @@
 """Replay a shared border with one reader and compare against cold reads."""
 
+import sqlite3
+
 from shapely.geometry import shape
 
 from ugen import Options, Reader, build
@@ -20,7 +22,15 @@ def test_revisit(tmp_path):
     payloads = []
     seen = set()
     with Reader(path) as reader:
-        for z in (8, 12, 16, 8, 16):
+        def forbid_payload(action, table, column, database, trigger):
+            # Cached views may query the index but must never fetch a blob.
+            if action == sqlite3.SQLITE_READ and (table, column) == ("blocks", "data"):
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        for step, z in enumerate((8, 12, 16, 8, 16)):
+            if step == 3:
+                reader.db.set_authorizer(forbid_payload)
             patches = list(reader.patches(z))
             payloads.append(sum(p.payload_bytes for p in patches))
             for patch in patches:
@@ -31,6 +41,9 @@ def test_revisit(tmp_path):
             current = reader.geojson(z)
             with Reader(path) as cold:
                 assert current == cold.geojson(z)
+            left, right = reader.features
+            common = set(left[3][0]).intersection(-ref for ref in right[3][0])
+            assert len(common) == 1
             a, b = (shape(f["geometry"]) for f in current["features"])
             assert a.is_valid and b.is_valid and a.touches(b)
             assert a.intersection(b).length > 0.9

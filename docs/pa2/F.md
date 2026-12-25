@@ -19,3 +19,7 @@ python -m pytest -q
 **Pass, 25 December 2026.** The five stops consumed 90 bytes of new geometry. The bend first needed additional detail at z16. The byte sizes may vary by compression version. [Replay output](replay.txt) and [full suite](suite.txt) record 25 passing cases including T06.
 
 Keep ADR-2 and scope the cache to one open archive. If a future run fails, fall back to cold snapshots while isolating the invalidation error. These numbers exclude indexes, feature pages, transport and rendering. They cannot establish a network saving relative to MVT.
+
+## Release checks for B01, B02, B03 and B06
+
+A clean Python 3.9 environment installed the wheel with `python -m pip install '.[test]'`. The direct road jump retained its ID and fine coordinates after a coarse export. The polygon pair used one oppositely signed shared arc. On revisits the test now denies SQLite reads of blocks.data, so a hidden payload read would fail even if the API yielded no patch. All three focused test functions passed, followed by 25 passing cases in the full suite.
