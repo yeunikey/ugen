@@ -78,4 +78,6 @@ python -m pip install -e '.[test]'
 python -m pytest -q
 ```
 
+To replay the shared polygon boundary and compare session reads with fresh reads, run `python docs/pa2/compare.py` from this directory. See the [experiment notes](docs/pa2/F.md) for the pass conditions and measurement scope.
+
 Start with [topology](src/ugen/topology.py), [block encoding](src/ugen/codec.py) and the [reader](src/ugen/reader.py). The bundled viewer includes [Leaflet under BSD-2-Clause](src/ugen/view_assets/LICENSE).

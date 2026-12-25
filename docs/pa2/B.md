@@ -12,7 +12,7 @@ The order below sets release priorities. The first seven items form the MVP. Hou
 |[B04](https://github.com/yeunikey/ugen/issues/4)|FR-4|Compare zoom snapshots|Must|6|2|
 |[B05](https://github.com/yeunikey/ugen/issues/5)|FR-5|Test damaged blocks|Must|4|2|
 |[B06](https://github.com/yeunikey/ugen/issues/6)|NFR-1|Measure cache reuse on polygon revisits|Must|6|2|
-|[B07](https://github.com/yeunikey/ugen/issues/7)|NFR-2|Check atomic rebuilds|Must|5|2|
+|[B07](https://github.com/yeunikey/ugen/issues/7)|NFR-2|Check atomic rebuilds|Must|5|1 (1 h), 2 (4 h)|
 |[B08](https://github.com/yeunikey/ugen/issues/8)|FR-6|Validate bounding box selection|Should|5|3|
 |[B09](https://github.com/yeunikey/ugen/issues/9)|FR-7|Audit source properties|Should|5|3|
 |[B10](https://github.com/yeunikey/ugen/issues/10)|FR-8|Check the districts viewport|Could|4|3|

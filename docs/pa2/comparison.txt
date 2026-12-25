@@ -1,0 +1,7 @@
+z8  new geometry: 69 B  shared border: OK  cold match: OK
+z12  new geometry: 0 B  shared border: OK  cold match: OK
+z16  new geometry: 21 B  shared border: OK  cold match: OK
+z8  new geometry: 0 B  shared border: OK  cold match: OK
+z16  new geometry: 0 B  shared border: OK  cold match: OK
+Single reader [69, 0, 21, 0, 0] 90 geometry bytes
+Reopened [69, 69, 90, 69, 90] 387 geometry bytes
